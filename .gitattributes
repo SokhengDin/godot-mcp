@@ -1,0 +1,5 @@
+# Only the addon goes into Asset Library downloads.
+/README.md export-ignore
+/LICENSE export-ignore
+/.gitignore export-ignore
+/.gitattributes export-ignore
