@@ -3,7 +3,7 @@ extends RefCounted
 ## MCP JSON-RPC dispatcher: initialize, ping, tools/list, tools/call.
 
 const U       := preload("util.gd")
-const VERSION := "0.1.0"
+const VERSION := "0.2.0"
 const PROTOCOL_VERSIONS := ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"]
 
 const INSTRUCTIONS := """Godot MCP drives the open Godot editor.
@@ -11,7 +11,9 @@ const INSTRUCTIONS := """Godot MCP drives the open Godot editor.
 - File paths use res://. Write scripts with fs_write or script_create; check them with script_check.
 - Scene edits go through the editor's undo history (editor_undo), and are not on disk until scene_save.
 - To test: game_run, then output_get for errors, game_screenshot to see it, game_input to play it.
-- Unsure of a Godot API? Ask class_docs before writing code."""
+- Unsure of a Godot API? Ask class_docs before writing code.
+- Art from Pixel Studio lands in res://pixel_studio/<document>/ (link it there with Pixel Studio's godot_link tool). pixel_studio_assets lists it and waits for a drawing to arrive; instance <document>.tscn with node_add.
+- C# (.cs) scripts: script_create writes the class, script_check builds the project with dotnet and lists the errors."""
 
 var plugin
 var last_summary := ""
@@ -39,6 +41,14 @@ func add(name: String, description: String, properties: Dictionary, required: Ar
 
 func tool_names() -> Array:
 	return _order.duplicate()
+
+
+## Every tool's definition, as tools/list sends them.
+func tool_defs() -> Array:
+	var defs := []
+	for name in _order:
+		defs.append(_tools[name].def)
+	return defs
 
 
 ## Returns the JSON response text, or null when nothing must be sent back (notifications).
@@ -96,10 +106,7 @@ func _handle(message):
 		"ping":
 			return _result(id, {})
 		"tools/list":
-			var defs := []
-			for name in _order:
-				defs.append(_tools[name].def)
-			return _result(id, {"tools": defs})
+			return _result(id, {"tools": tool_defs()})
 		"tools/call":
 			return _result(id, await _call(params))
 		"resources/list":
