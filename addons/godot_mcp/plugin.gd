@@ -7,6 +7,7 @@ const Mcp         := preload("core/mcp.gd")
 const LogBuffer   := preload("core/log_buffer.gd")
 const Debugger    := preload("core/debugger.gd")
 const Dock        := preload("core/dock.gd")
+const ArtWatch    := preload("core/art_watch.gd")
 
 const TOOL_MODULES := [
 	preload("tools/scene_tools.gd"),
@@ -16,7 +17,11 @@ const TOOL_MODULES := [
 	preload("tools/run_tools.gd"),
 	preload("tools/pixel_tools.gd"),
 	preload("tools/code_tools.gd"),
+	preload("tools/art_tools.gd"),
 ]
+
+## Where the relay (relay/stdio_relay.gd) finds the tool list while the editor is closed.
+const TOOLS_CACHE := "res://.godot/godot_mcp/tools.json"
 
 const AUTOLOAD     := "McpRuntime"
 const DEFAULT_PORT := 6550
@@ -26,6 +31,7 @@ var mcp       : RefCounted
 var server    : Node
 var debugger  : EditorDebuggerPlugin
 var dock      : Control
+var art       : Node
 
 var _logger   : Object
 var _modules  : Array = []
@@ -41,12 +47,19 @@ func _enter_tree() -> void:
 	debugger.logs = logs
 	add_debugger_plugin(debugger)
 
+	art        = ArtWatch.new()
+	art.name   = "ArtWatch"
+	art.plugin = self
+	add_child(art)
+
 	mcp        = Mcp.new()
 	mcp.plugin = self
 	for module_script in TOOL_MODULES:
 		var module = module_script.new()
 		module.register(mcp, self)
 		_modules.append(module)
+
+	_save_tool_list()
 
 	server     = Server.new()
 	server.mcp = mcp
@@ -61,6 +74,8 @@ func _enter_tree() -> void:
 
 
 func _exit_tree() -> void:
+	if art != null:
+		art.queue_free()
 	if server != null:
 		server.stop()
 		server.queue_free()
@@ -82,6 +97,14 @@ func _enable_plugin() -> void:
 func _disable_plugin() -> void:
 	if ProjectSettings.has_setting("autoload/" + AUTOLOAD):
 		remove_autoload_singleton(AUTOLOAD)
+
+
+func _save_tool_list() -> void:
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(TOOLS_CACHE.get_base_dir()))
+	var file := FileAccess.open(TOOLS_CACHE, FileAccess.WRITE)
+	if file != null:
+		file.store_string(JSON.stringify(mcp.tool_defs()))
+		file.close()
 
 
 func _dir() -> String:
